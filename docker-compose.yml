@@ -1,0 +1,121 @@
+x-app-env: &app-env
+  DB_HOST: ${DB_HOST:-sqlserver}
+  DB_APP_PASSWORD: ${DB_APP_PASSWORD:-ExpenseLabApp!2026}
+  JWT_SECRET: ${JWT_SECRET:-local-expense-lab-only-change-this-secret}
+  DEMO_PASSWORD: ${DEMO_PASSWORD:-ExpenseLab!2026}
+  LAB_ENABLED: ${LAB_ENABLED:-true}
+  REDIS_URL: redis://redis:6379
+  SMTP_HOST: mailpit
+  EXPORT_DIR: /exports
+
+x-backend: &backend
+  build:
+    context: .
+    dockerfile: backend/Dockerfile
+  environment: *app-env
+
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    platform: linux/amd64
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:-ExpenseLabSa!2026}
+    ports: ["127.0.0.1:1433:1433"]
+    volumes: [sql-data:/var/opt/mssql]
+    healthcheck:
+      test: ["CMD-SHELL", '/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$$MSSQL_SA_PASSWORD" -C -Q "SELECT 1" -b']
+      interval: 8s
+      timeout: 6s
+      retries: 30
+      start_period: 25s
+
+  migrate:
+    <<: *backend
+    command: ["node", "backend/dist/database/migrate.js"]
+    environment:
+      <<: *app-env
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:-ExpenseLabSa!2026}
+    depends_on:
+      sqlserver: { condition: service_healthy }
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    ports: ["127.0.0.1:6379:6379"]
+    volumes: [redis-data:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  api:
+    <<: *backend
+    ports: ["127.0.0.1:4000:4000"]
+    volumes: [export-data:/exports]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+
+  relay:
+    <<: *backend
+    command: ["node", "backend/dist/modules/outbox/relay.js"]
+    restart: on-failure
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  worker:
+    <<: *backend
+    command: ["node", "backend/dist/workers/worker.js"]
+    restart: on-failure
+    volumes: [export-data:/exports]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+      mailpit: { condition: service_started }
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3000/"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+
+  cloudbeaver:
+    image: dbeaver/cloudbeaver:latest
+    ports: ["127.0.0.1:8978:8978"]
+    volumes: [cloudbeaver-data:/opt/cloudbeaver/workspace]
+
+  redisinsight:
+    image: redis/redisinsight:latest
+    ports: ["127.0.0.1:5540:5540"]
+    volumes: [redisinsight-data:/data]
+
+  mailpit:
+    image: axllent/mailpit:latest
+    environment:
+      MP_DATABASE: /data/mailpit.db
+    ports: ["127.0.0.1:8025:8025"]
+    volumes: [mailpit-data:/data]
+
+volumes:
+  sql-data:
+  redis-data:
+  export-data:
+  cloudbeaver-data:
+  redisinsight-data:
+  mailpit-data:

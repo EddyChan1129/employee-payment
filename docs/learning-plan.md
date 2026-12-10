@@ -4,7 +4,7 @@
 
 | 節次 | 主題 | 完成標準 |
 | --- | --- | --- |
-| 0 | 啟動同定位 | 分到 API、CloudBeaver 同 SQL Server 嘅入口，查到 demo 資料 |
+| 0 | 啟動同定位（已完成） | 分到 API、CloudBeaver 同 SQL Server 嘅入口，查到 demo 資料 |
 | 1 | 申請、批核同付款 | 由一張開支單追到三次狀態轉移、audit 同通知 |
 | 2 | Transaction 同 concurrency | 解釋重複提交、同步批核撞版本同 rollback 有咩分別 |
 | 3 | Outbox、retry 同 replay | 證明 relay crash 可恢復，重送時 SQL receipt 點樣防止重複處理 |
@@ -15,10 +15,10 @@
 
 ## 第 0 節 · 啟動同定位
 
-- [ ] 喺專案目錄執行 `docker compose up --build -d` 同 `docker compose ps -a`。確認 `migrate` 以 code 0 完成，同埋 [API readiness](http://localhost:4000/health/ready) 顯示 SQL Server 同 Redis 都可用。
-- [ ] 用 [報銷 app](http://localhost:3000/) 嘅 Admin demo 帳戶登入，確認睇到 **Learning Lab**。帳戶同密碼見 [README](../README.md#demo-帳戶)。
-- [ ] 喺 [CloudBeaver](http://localhost:8978/) 完成首次管理員設定，再連 `sqlserver`、port `1433`、database `ExpenseLab`。用 `expense_app` 跑 `SELECT COUNT(*) FROM dbo.benchmark_expenses;`，預期見到 100,000。CloudBeaver 設定逾時嘅處理方法見 [連線指引](../README.md)。
-- [ ] 睇 [架構圖同 ER diagram](00-architecture.md)，試下指出邊個 process 寫 outbox、邊個發布、邊個寄信。
+- [x] 喺專案目錄執行 `docker compose up --build -d` 同 `docker compose ps -a`。確認 `migrate` 以 code 0 完成，同埋 [API readiness](http://localhost:4000/health/ready) 顯示 SQL Server 同 Redis 都可用。
+- [x] 用 [報銷 app](http://localhost:3000/) 嘅 Admin demo 帳戶登入，確認睇到 **Learning Lab**。帳戶同密碼見 [README](../README.md#demo-帳戶)。
+- [x] 喺 [CloudBeaver](http://localhost:8978/) 完成首次管理員設定，再連 `sqlserver`、port `1433`、database `ExpenseLab`。用 `expense_app` 跑 `SELECT COUNT(*) FROM dbo.benchmark_expenses;`，預期見到 100,000。CloudBeaver 設定逾時嘅處理方法見 [連線指引](../README.md)。
+- [x] 睇 [架構圖同 ER diagram](00-architecture.md)，試下指出邊個 process 寫 outbox、邊個發布、邊個寄信。
 
 ## 第 1 節 · 跑一次完整業務流程
 
